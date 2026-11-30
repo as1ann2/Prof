@@ -32,23 +32,49 @@ namespace ToirProfAPI.Controllers
 
         // GET: api/User
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<User>>> GetUsers()
+        public async Task<ActionResult<ApiResponce<List<UserDto>>>> GetUsers()
         {
-            return await _context.Users.ToListAsync();
+            var user = await _context.Users
+                .Select(u => new UserDto
+                {
+                    Id = u.Id,
+                    Email = u.Email,
+                    Phone = u.Phone,
+                    LastName = u.LastName,
+                    FirstName = u.FirstName,
+                    MiddleName = u.MiddleName,
+                    Role = u.Role,
+                    Status = u.Status,
+                    RegisterDate = u.RegisterDate,
+                })
+                .ToListAsync();
+            return Ok(ApiResponce<List<UserDto>>.Ok(user));
         }
 
         // GET: api/User/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<User>> GetUser(int id)
+        public async Task<ActionResult<ApiResponce<UserDto>>> GetUser(int id)
         {
-            var user = await _context.Users.FindAsync(id);
+            var user = await _context.Users
+                .Where(u => u.Id == id)
+                .Select(u=> new  UserDto
+                {
+                    Id = u.Id,
+                    Email = u.Email,
+                    Phone = u.Phone,
+                    LastName = u.LastName,
+                    FirstName = u.FirstName,
+                    MiddleName = u.MiddleName,
+                    Role = u.Role,
+                    Status = u.Status,
+                    RegisterDate = u.RegisterDate,
+                })
+                .FirstOrDefaultAsync();
 
             if (user == null)
-            {
-                return NotFound();
-            }
+                return NotFound(ApiResponce<UserDto>.Fail("Пользователь не найден", "NOT_FOUND"));
 
-            return user;
+            return Ok(ApiResponce<UserDto>.Ok(user));
         }
 
         // PUT: api/User/5

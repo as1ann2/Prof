@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ToirProfAPI")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+68201c99fd39f8a5014b41e60dc62eb2777bd667")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f04ee728fae42fea3340a1eb2fa09a3cb404389b")]
 [assembly: System.Reflection.AssemblyProductAttribute("ToirProfAPI")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ToirProfAPI")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

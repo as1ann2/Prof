@@ -1,7 +1,7 @@
 {
   "version": 3,
   "targets": {
-    "net8.0/redos.8.0.2-x64": {
+    "net8.0/win-x64": {
       "dotnet-aspnet-codegenerator/8.0.24": {
         "type": "package",
         "tools": {

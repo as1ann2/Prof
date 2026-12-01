@@ -9,30 +9,30 @@
     <StackPanel Margin="30" Spacing="12" VerticalAlignment="Center">
         <TextBlock Text="ТОиР-Проф" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
 
-        <!-- Email (ширина >= 300px по ТЗ) -->
+
         <TextBlock Text="Email"/>
         <TextBox x:Name="EmailBox" Watermark="Введите email" Width="340" HorizontalAlignment="Left"/>
 
-        <!-- Пароль + кнопка показать/скрыть -->
+
         <TextBlock Text="Пароль"/>
         <Grid ColumnDefinitions="*, Auto" Width="340" HorizontalAlignment="Left">
             <TextBox x:Name="PasswordBox" Watermark="Введите пароль" PasswordChar="•" Margin="0,0,5,0"/>
             <Button x:Name="ToggleBtn" Grid.Column="1" Content="👁" Click="OnTogglePasswordClick"/>
         </Grid>
 
-        <!-- Чекбокс и заглушка восстановления -->
+
         <Grid ColumnDefinitions="*, Auto">
             <CheckBox x:Name="RememberCheck" Content="Запомнить меня"/>
             <Button Grid.Column="1" Content="Восстановить пароль" Click="OnForgotPasswordClick"
                     Background="Transparent" Foreground="Blue" BorderThickness="0" Padding="0"/>
         </Grid>
 
-        <!-- Кнопка входа и спиннер -->
+
         <Button x:Name="LoginBtn" Content="Войти" Click="OnLoginClick"
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="36"/>
         <ProgressBar x:Name="Loader" IsIndeterminate="True" IsVisible="False"/>
 
-        <!-- Ошибки красным цветом под кнопкой -->
+
         <TextBlock x:Name="ErrorText" Foreground="Red" TextWrapping="Wrap" TextAlignment="Center"/>
     </StackPanel>
 </Window>

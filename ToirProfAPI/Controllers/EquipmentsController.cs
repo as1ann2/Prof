@@ -159,19 +159,25 @@ namespace ToirProfAPI.Controllers
 
         // DELETE: api/Equipments/5
         [Authorize(Roles = "администратор, мастер")]
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteEquipment(int id)
+        [HttpDelete("{id:int}")]
+        public async Task<ActionResult<ApiResponce<object>>> DeleteEquipment(int id)
         {
             var equipment = await _context.Equipments.FindAsync(id);
             if (equipment == null)
             {
-                return NotFound();
+                return NotFound(ApiResponce<object>.Fail("Оборудование не найдено", "NOT_FOUND"));
             }
-
-            _context.Equipments.Remove(equipment);
+            if (equipment.Status == "Выведено из эксплуатации")
+                return Conflict(ApiResponce<object>.Fail("Оборудование уже выведено из эксплуатации", "CONFLICT"));
+            var hasOpen = await _context.WorkOrders.AnyAsync(w => w.EquipmentId == id 
+            && w.Status != "выполнена" && w.Status != "закрыта" && w.Status != "отменена");
+            if (hasOpen)
+                return Conflict(ApiResponce<object>.Fail("Есть незавершенные заявки на это оборудование", "CONFLICT"));
+            equipment.Status = "выведено из эксплуатации";
+            equipment.DecommisioningDate = DateOnly.FromDateTime(DateTime.Today);
+            equipment.LastUpdate = DateTime.Now;
             await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Ok(ApiResponce<object>.Ok(null!, "Оборудование выведено из эксплуатации"));
         }
 
         private bool EquipmentExists(int id)

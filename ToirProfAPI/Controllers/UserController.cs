@@ -80,32 +80,33 @@ namespace ToirProfAPI.Controllers
         // PUT: api/User/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutUser(int id, User user)
+        public async Task<ActionResult<ApiResponce<UserDto>>> PutUser(int id, UpdateUserDto dto)
         {
-            if (id != user.Id)
-            {
-                return BadRequest();
-            }
+            var user = await _context.Users.FindAsync(id);
+            if (user == null)
+                return NotFound(ApiResponce<UserDto>.Fail("Пользователь не найден", "NOT_FOUND"));
+            if (string.IsNullOrWhiteSpace(dto.LastName) || string.IsNullOrWhiteSpace(dto.FirstName))
+                return BadRequest(ApiResponce<UserDto>.Fail("Укажите фамилию и имя", "VALIDATION_ERROR"));
+            if (!string.IsNullOrWhiteSpace(dto.Phone) &&
+                await _context.Users.AnyAsync(u => u.Phone == dto.Phone && u.Id != id))
+                return Conflict(ApiResponce<UserDto>.Fail("Телефон уже используется", "CONFLICT"));
 
-            _context.Entry(user).State = EntityState.Modified;
+            user.LastName = dto.LastName;
+            user.FirstName = dto.FirstName;
+            user.MiddleName = dto.MiddleName;
+            user.Phone = dto.Phone;
+            user.WorkshopId = dto.WorkshopId;
+            user.RepairCrewId = dto.RepairCrewId;
+            await _context.SaveChangesAsync();
 
-            try
+            var result = new UserDto
             {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!UserExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
-
-            return NoContent();
+                Id = user.Id, Email = user.Email, Phone = user.Phone,
+                LastName = user.LastName, FirstName = user.FirstName, MiddleName = user.MiddleName,
+                Role = user.Role, Status = user.Status, RegisterDate = user.RegisterDate
+            };
+            return Ok(ApiResponce<UserDto>.Ok(result, "Пользователь обновлён"));
+          
         }
 
 

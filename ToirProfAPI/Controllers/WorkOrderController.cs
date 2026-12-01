@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ToirProfAPI.Dtos;
 using ToirProfAPI.Models;
+using ToirProfAPI.Services;
 
 namespace ToirProfAPI.Controllers;
 
@@ -22,6 +23,21 @@ public class WorkOrderController : ControllerBase
 
     private IQueryable<WorkOrder> Orders() =>
         _context.WorkOrders.Include(w => w.Equipment).Include(w => w.RepairCrews);
+    
+    private void Log(int orderId, string action, string? oldValue, string? newValue)
+    {
+        int? userId = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var uid) ? uid : null;
+        _context.OperationLogs.Add(new OperationLog
+        {
+            UserId = userId,
+            TypeEntity = "заявка",
+            EntityId = orderId,
+            Action = action,
+            OldValue = oldValue,
+            NewValue = newValue,
+            DateOperation = DateTime.Now
+        });
+    }
 
     private static WorkOrderDto ToDto(WorkOrder w) => new WorkOrderDto
     {
@@ -50,6 +66,11 @@ public class WorkOrderController : ControllerBase
         string? status, string? priority, string? type, int? equipmentId, int? crewId, int? workshopId)
     {
         var query = Orders();
+        if (User.IsInRole("мастер"))
+        {
+            var ws = User.GetWorkshopId();
+            query = query.Where(w => ws.HasValue && w.Equipment.WorkshopId == ws);
+        }
 
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(w => w.Status == status);
         if (!string.IsNullOrWhiteSpace(priority)) query = query.Where(w => w.Priority == priority);
@@ -151,6 +172,9 @@ public class WorkOrderController : ControllerBase
             return Conflict(ApiResponce<WorkOrderDto>.Fail("Заявка уже создана", "CONFLICT"));
         if (schedule.Equipment == null || schedule.Equipment.Status == "выведено из эксплуатации")
             return Conflict(ApiResponce<WorkOrderDto>.Fail("Выведено из эксплуатации", "CONFLICT"));
+        if (User.IsInRole("мастер") && schedule.Equipment.WorkshopId != User.GetWorkshopId())
+            return StatusCode(403, ApiResponce<WorkOrderDto>.Fail(
+                "Мастер может создавать заявки только для оборудования своего цеха", "FORBIDDEN"));
         var now = DateTime.Now;
         var start = schedule.PlanDate.ToDateTime(new TimeOnly(8,0));
         if (start < now) start = now;
@@ -257,9 +281,10 @@ public class WorkOrderController : ControllerBase
             && w.PlannedDateStart < order.PlannedDateEnd && w.PlannedDateEnd > order.PlannedDateStart);
         if (busy)
             return Conflict(ApiResponce<WorkOrderDto>.Fail("Бригада занята на эти даты", "CONFLICT"));
-
+        var old = order.Status;
         order.RepairCrews = crew;
         order.Status = "назначена";
+        Log(order.Id, "изменение статуса", old, order.Status);
         await _context.SaveChangesAsync();
         return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Бригада назначена"));
     }
@@ -273,14 +298,15 @@ public class WorkOrderController : ControllerBase
             return NotFound(ApiResponce<WorkOrderDto>.Fail("Заявка не найдена", "NOT_FOUND"));
         if (order.Status != "назначена")
             return Conflict(ApiResponce<WorkOrderDto>.Fail("Начать можно только назначенную заявку", "CONFLICT"));
-
+        var old = order.Status;
         order.Status = "в работе";
         order.FactDateStart = DateTime.Now;
+        Log(order.Id, "изменение статуса", old, order.Status);
         await _context.SaveChangesAsync();
         return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Работа начата"));
     }
 
-    [Authorize(Roles = "инженер, мастер, администратор")]
+    [Authorize(Roles = "инженер, член бригады, мастер, администратор")]
     [HttpPut("{id:int}/complete")]
     public async Task<ActionResult<ApiResponce<WorkOrderDto>>> Complete(int id, CompleteWorkOrderDto dto)
     {
@@ -291,10 +317,36 @@ public class WorkOrderController : ControllerBase
             return Conflict(ApiResponce<WorkOrderDto>.Fail("Завершить можно только заявку «в работе»", "CONFLICT"));
         if (string.IsNullOrWhiteSpace(dto.Report))
             return BadRequest(ApiResponce<WorkOrderDto>.Fail("Укажите отчёт о выполненных работах", "VALIDATION_ERROR"));
+        if (dto.Materials.Count > 0 && User.IsInRole("инженер"))
+            return StatusCode(403, ApiResponce<WorkOrderDto>.Fail(
+                "У инженера нет права списывать материалы", "FORBIDDEN"));
+        var warnings = new List<string>();
+        foreach (var item in dto.Materials)
+        {
+            if (item.Quantity <= 0)
+                return BadRequest(ApiResponce<WorkOrderDto>.Fail("Количество должно быть больше нуля", "VALIDATION_ERROR"));
 
+            var material = await _context.Materials.FindAsync(item.MaterialId);
+            if (material == null)
+                return BadRequest(ApiResponce<WorkOrderDto>.Fail($"Материал {item.MaterialId} не найден", "VALIDATION_ERROR"));
+
+            if (material.Stock < item.Quantity)
+                return Conflict(ApiResponce<WorkOrderDto>.Fail(
+                    $"Недостаточно материала «{material.Name}»: на складе {material.Stock}, нужно {item.Quantity}", "CONFLICT"));
+            material.Stock -= item.Quantity;
+            // _context.WorkOrderMaterials.Add(new WorkOrderMaterial
+            // {
+            //     WorkOrderId = order.Id,
+            //     MaterialId = material.Id,
+            //     Quantity = item.Quantity,
+            //     UnitPrice = material.Price,
+            //     WriteOffDate = DateTime.Now
+            // });
+        var old = order.Status;
         order.Status = "выполнена";
         order.FactDateEnd = DateTime.Now;
         order.Report = dto.Report;
+        Log(order.Id, "изменение статуса", old, order.Status);
         await _context.SaveChangesAsync();
         return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Заявка выполнена"));
     }
@@ -308,8 +360,9 @@ public class WorkOrderController : ControllerBase
             return NotFound(ApiResponce<WorkOrderDto>.Fail("Заявка не найдена", "NOT_FOUND"));
         if (order.Status != "выполнена")
             return Conflict(ApiResponce<WorkOrderDto>.Fail("Закрыть можно только выполненную заявку", "CONFLICT"));
-
+        var old = order.Status;
         order.Status = "закрыта";
+        Log(order.Id, "изменение статуса", old, order.Status);
         await _context.SaveChangesAsync();
         return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Заявка закрыта"));
     }
@@ -325,9 +378,10 @@ public class WorkOrderController : ControllerBase
             return Conflict(ApiResponce<WorkOrderDto>.Fail("Отменить можно только заявку, работы по которой не начаты", "CONFLICT"));
         if (string.IsNullOrWhiteSpace(dto.Reason))
             return BadRequest(ApiResponce<WorkOrderDto>.Fail("Укажите причину отмены", "VALIDATION_ERROR"));
-
+        var old = order.Status;
         order.Status = "отменена";
         order.ReasonRefusal = dto.Reason;
+        Log(order.Id, "изменение статуса", old, order.Status);
         await _context.SaveChangesAsync();
         return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Заявка отменена"));
     }

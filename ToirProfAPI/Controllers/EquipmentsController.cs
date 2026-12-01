@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ToirProfAPI.Dtos;
 using ToirProfAPI.Models;
+using ToirProfAPI.Services;
 
 namespace ToirProfAPI.Controllers
 {
@@ -30,6 +31,12 @@ namespace ToirProfAPI.Controllers
         public async Task<ActionResult<ApiResponce<List<EquipmnetDto>>>> GetEquipments(string? status, string? search, int? workshopId, string? model)
         {
             var query = _context.Equipments.AsQueryable();
+
+            if (User.IsInRole("мастер"))
+            {
+                var ws = User.GetWorkshopId();
+                query = query.Where(e => ws.HasValue && e.WorkshopId != ws);
+            }
 
             if (!string.IsNullOrWhiteSpace(status))
                 query = query.Where(e => e.Status == status);
@@ -80,33 +87,45 @@ namespace ToirProfAPI.Controllers
 
         // PUT: api/Equipments/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-        [HttpPut("{id}")]
-        public async Task<IActionResult> PutEquipment(int id, Equipment equipment)
+        [Authorize(Roles = "администратор, мастер")]
+        [HttpPut("{id:int}")]
+        public async Task<ActionResult<ApiResponce<EquipmnetDto>>> PutEquipment(int id, UpdateEquipmentDto dto)
         {
-            if (id != equipment.Id)
-            {
-                return BadRequest();
-            }
+            var equipment = await _context.Equipments.FindAsync(id);
+            if (equipment == null)
+                return NotFound(ApiResponce<EquipmnetDto>.Fail("Оборудование не найдено", "NOT_FOUND"));
+            if (User.IsInRole("мастер") && equipment.WorkshopId != User.GetWorkshopId())
+                return StatusCode(403, ApiResponce<EquipmnetDto>.Fail("Нет доступа к оборудованию другого цеха", "FORBIDDEN"));
+            if (equipment.Status == "выведено из эксплуатации")
+                return Conflict(ApiResponce<EquipmnetDto>.Fail("Списанное оборудование нельзя изменять", "CONFLICT"));
+            if (string.IsNullOrWhiteSpace(dto.Name))
+                return BadRequest(ApiResponce<EquipmnetDto>.Fail("Название не может быть пустым", "VALIDATION_ERROR"));
+            if (dto.WorkshopId.HasValue && !await _context.Workshops.AnyAsync(w => w.Id == dto.WorkshopId))
+                return BadRequest(ApiResponce<EquipmnetDto>.Fail("Такой цех не существует", "VALIDATION_ERROR"));
 
-            _context.Entry(equipment).State = EntityState.Modified;
+            equipment.Name = dto.Name;
+            equipment.Model = dto.Model;
+            equipment.SerialNumber = dto.SerialNumber;
+            equipment.Manufacturer = dto.Manufacturer;
+            equipment.WorkshopId = dto.WorkshopId;
+            equipment.LastUpdate = DateTime.Now;
+            await _context.SaveChangesAsync();
 
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!EquipmentExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
+            var workshopName = dto.WorkshopId.HasValue
+                ? await _context.Workshops.Where(w => w.Id == dto.WorkshopId).Select(w => w.Name).FirstOrDefaultAsync()
+                : null;
 
-            return NoContent();
+            var result = new EquipmnetDto
+            {
+                Id = equipment.Id,
+                InventoreNumber = equipment.InventoryNumber,
+                Name = equipment.Name,
+                Model = equipment.Model,
+                Status = equipment.Status,
+                WorkshopName = workshopName
+            };
+
+            return Ok(ApiResponce<EquipmnetDto>.Ok(result, "Оборудование обновлено"));
         }
 
         // POST: api/Equipments
@@ -115,6 +134,9 @@ namespace ToirProfAPI.Controllers
         [HttpPost]
         public async Task<ActionResult<ApiResponce<EquipmnetDto>>> CreateEquipment(CreateEquipmentDto dto)
         {
+            if (User.IsInRole("мастер") && dto.WorkshopId != User.GetWorkshopId())
+                return StatusCode(403, ApiResponce<EquipmnetDto>.Fail(
+                    "Мастер может добавлять оборудование только в свой цех", "FORBIDDEN"));
            if (string.IsNullOrWhiteSpace(dto.InventoryNumber) || string.IsNullOrWhiteSpace(dto.Name))
                return BadRequest(ApiResponce<EquipmnetDto>.Fail("Заполните инвентарный номер и название", "VALIDATION_ERROR"));
            if (await _context.Equipments.AnyAsync(e => e.InventoryNumber == dto.InventoryNumber))
@@ -166,7 +188,10 @@ namespace ToirProfAPI.Controllers
             if (equipment == null)
             {
                 return NotFound(ApiResponce<object>.Fail("Оборудование не найдено", "NOT_FOUND"));
+                
             }
+            if (User.IsInRole("мастер") && equipment.WorkshopId != User.GetWorkshopId())
+                return StatusCode(403, ApiResponce<EquipmnetDto>.Fail("Нет доступа к оборудованию другого цеха", "FORBIDDEN"));
             if (equipment.Status == "Выведено из эксплуатации")
                 return Conflict(ApiResponce<object>.Fail("Оборудование уже выведено из эксплуатации", "CONFLICT"));
             var hasOpen = await _context.WorkOrders.AnyAsync(w => w.EquipmentId == id 

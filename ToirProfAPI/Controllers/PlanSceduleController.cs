@@ -38,7 +38,7 @@ namespace ToirProfAPI.Controllers
             if (from.HasValue)
                 query = query.Where(p=> p.PlanDate >= from.Value);
             if (to.HasValue)
-                query = query.Where(p=> p.PlanDate >= to.Value);
+                query = query.Where(p=> p.PlanDate <= to.Value);
             if (!string.IsNullOrWhiteSpace(status))
                 query = query.Where(p => p.Status == status);
             var schedules = await query.OrderBy(p => p.PlanDate)

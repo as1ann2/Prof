@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.EntityFrameworkCore;
 using ToirProfAPI.Dtos;
 using ToirProfAPI.Models;
@@ -49,48 +50,62 @@ namespace ToirProfAPI.Controllers
         }
 
         // GET: api/TypeMaintenance/5
-        [HttpGet("{id}")]
-        public async Task<ActionResult<TypeMaintenance>> GetTypeMaintenance(int id)
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<ApiResponce<TypeMaintenanceDto>>> GetTypeMaintenance(int id)
         {
-            var typeMaintenance = await _context.TypeMaintenances.FindAsync(id);
+            var type = await _context.TypeMaintenances
+                .Where(t => t.Id == id)
+                .Select(t => new TypeMaintenanceDto
+                {
+                    Id = t.Id,
+                    Code = t.Code,
+                    Name = t.Name,
+                    Description = t.Description,
+                    PeriodDay = t.PeriodDay,
+                    PlanTimeInHours = t.PlanTimeInHours,
+                    StopEquipment = t.StopEquiment ?? false,
+                    IsActive = t.IsActive ?? false
 
-            if (typeMaintenance == null)
-            {
-                return NotFound();
-            }
-
-            return typeMaintenance;
+                })
+                .FirstOrDefaultAsync();
+            
+            if (type == null)
+                return NotFound(ApiResponce<TypeMaintenanceDto>.Fail("Вид ТО не найден", "NOT_FOUND"));
+            return Ok(ApiResponce<TypeMaintenanceDto>.Ok(type));
         }
 
         // PUT: api/TypeMaintenance/5
         // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-        [HttpPut("{id}")]
-        public async Task<IActionResult> PutTypeMaintenance(int id, TypeMaintenance typeMaintenance)
+        [Authorize(Roles = "инженер, администратор")]
+        [HttpPut("{id:int}")]
+        public async Task<ActionResult<ApiResponce<TypeMaintenanceDto>>> UpdaateTypeMaintenance(int id, CreateTypeMaintenanceDto dto)
         {
-            if (id != typeMaintenance.Id)
-            {
-                return BadRequest();
-            }
+          var type = await _context.TypeMaintenances.FindAsync(id);
+          if (type == null)
+              return NotFound(ApiResponce<TypeMaintenanceDto>.Fail("Вид ТО не найден", "NOT_FOUND"));
+          if (string.IsNullOrWhiteSpace(dto.Name))
+              return BadRequest(
+                  ApiResponce<TypeMaintenanceDto>.Fail("Название не можеет быть пустым", "VALIDATION_ERROR"));
+          if(dto.PeriodDay <= 0 || dto.PlanTimeInHours <= 0)
+              return BadRequest(ApiResponce<TypeMaintenanceDto>.Fail("Периодичность и длительность должны быть больше нуля", "VALIDATION_ERROR"));
+          if (!string.IsNullOrWhiteSpace(dto.Code) &&
+              await _context.TypeMaintenances.AnyAsync(t => t.Code == dto.Code && t.Id != id))
+              return Conflict(ApiResponce<TypeMaintenanceDto>.Fail("Код ужже используется", "CONFLICT"));
+          type.Code = dto.Code;
+          type.Name = dto.Name;
+          type.Description = dto.Description;
+          type.PeriodDay = dto.PeriodDay;
+          type.PlanTimeInHours = dto.PlanTimeInHours;
+          type.StopEquiment = dto.StopEquipment;
+          await _context.SaveChangesAsync();
 
-            _context.Entry(typeMaintenance).State = EntityState.Modified;
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!TypeMaintenanceExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
-
-            return NoContent();
+          var result = new TypeMaintenanceDto
+          {
+              Id = type.Id, Code = type.Code, Name = type.Name, Description = type.Description,
+              PeriodDay = type.PeriodDay, PlanTimeInHours = type.PlanTimeInHours,
+              StopEquipment = type.StopEquiment ?? false, IsActive = type.IsActive ?? false
+          };
+          return Ok(ApiResponce<TypeMaintenanceDto>.Ok(result, "Вид ТО обновлён"));
         }
 
         // POST: api/TypeMaintenance
@@ -158,6 +173,10 @@ namespace ToirProfAPI.Controllers
             
             typeMaintenance.IsActive = false;
             await _context.SaveChangesAsync();
+            
+            if (await _context.PlanSchedules.AnyAsync(p => p.TypeMaintenanceId == id
+                                                           && p.Status != "выполнено" && p.Status != "отменено"))
+                return Conflict(ApiResponce<object>.Fail("Есть активные записи графика", "CONFLICT"));
 
             return Ok(ApiResponce<object>.Ok(null!, "ТО деактивировано" ));
         }

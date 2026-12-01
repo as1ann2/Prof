@@ -6,7 +6,3 @@ public class UpdateWorkOrderDto
     public DateTime PlannedDateStart { get; set; }
     public DateTime PlannedDateEnd { get; set; }
 }
-
-public class CompleteWorkOrderDto { public string Report { get; set; } = ""; }
-
-public class CancelWorkOrderDto { public string Reason { get; set; } = ""; }

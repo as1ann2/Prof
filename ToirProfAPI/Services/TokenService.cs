@@ -29,6 +29,9 @@ public class TokenService: ITokenService
             new Claim(ClaimTypes.Role, user.Role),
         };
         
+        if(user.WorkshopId.HasValue)
+            claims.Add(new Claim("WorkshopId", user.WorkshopId.Value.ToString()));
+        
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["SecretKey"]));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 

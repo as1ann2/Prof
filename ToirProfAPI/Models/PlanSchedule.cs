@@ -13,7 +13,7 @@ public partial class PlanSchedule
 
     public DateOnly PlanDate { get; set; }
 
-    public DateOnly FactCompletionDate { get; set; }
+    public DateOnly? FactCompletionDate { get; set; }
 
     public int? RepairCrewId { get; set; }
 

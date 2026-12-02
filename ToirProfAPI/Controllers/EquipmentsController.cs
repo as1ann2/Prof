@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -35,9 +36,14 @@ namespace ToirProfAPI.Controllers
             if (User.IsInRole("мастер"))
             {
                 var ws = User.GetWorkshopId();
-                query = query.Where(e => ws.HasValue && e.WorkshopId != ws);
+                query = query.Where(e => ws.HasValue && e.WorkshopId == ws);
             }
-
+            if (!string.IsNullOrWhiteSpace(search))
+                query = query.Where(e => EF.Functions.ILike(e.InventoryNumber, $"%{search}%")
+                                         || EF.Functions.ILike(e.Name, $"%{search}%"));
+            if (!string.IsNullOrWhiteSpace(model))
+                query = query.Where(e => e.Model != null && EF.Functions.ILike(e.Model, $"%{model}%"));
+            
             if (!string.IsNullOrWhiteSpace(status))
                 query = query.Where(e => e.Status == status);
             if (!string.IsNullOrWhiteSpace(search))
@@ -170,9 +176,7 @@ namespace ToirProfAPI.Controllers
                Name = equipment.Name,
                Model = equipment.Model,
                Status = equipment.Status,
-               WorkshopName = equipment.WorkshopId.HasValue
-                   ? await _context.Workshops.Where(w => w.Id == equipment.WorkshopId).Select(w => w.Name).FirstOrDefaultAsync()
-                   : null,
+               WorkshopName = equipment.WorkshopId.HasValue ? await _context.Workshops.Where(w => w.Id == equipment.WorkshopId).Select(w => w.Name).FirstOrDefaultAsync() : null,
            };
            
            return CreatedAtAction(nameof(GetEquipment), new { id = equipment.Id },
@@ -191,13 +195,36 @@ namespace ToirProfAPI.Controllers
                 
             }
             if (User.IsInRole("мастер") && equipment.WorkshopId != User.GetWorkshopId())
-                return StatusCode(403, ApiResponce<EquipmnetDto>.Fail("Нет доступа к оборудованию другого цеха", "FORBIDDEN"));
-            if (equipment.Status == "Выведено из эксплуатации")
+                return StatusCode(403, ApiResponce<object>.Fail("Нет доступа к оборудованию другого цеха", "FORBIDDEN"));
+            if (equipment.Status == "выведено из эксплуатации")
                 return Conflict(ApiResponce<object>.Fail("Оборудование уже выведено из эксплуатации", "CONFLICT"));
             var hasOpen = await _context.WorkOrders.AnyAsync(w => w.EquipmentId == id 
             && w.Status != "выполнена" && w.Status != "закрыта" && w.Status != "отменена");
             if (hasOpen)
                 return Conflict(ApiResponce<object>.Fail("Есть незавершенные заявки на это оборудование", "CONFLICT"));
+            var hasSchedule = await _context.PlanSchedules.AnyAsync(p => p.EquipmentId == id && p.Status != "выполнено" && p.Status != "отменено");
+            if (hasSchedule)
+                return Conflict(ApiResponce<object>.Fail("У оборудования есть активные записи графика ТО", "CONFLICT"));
+            int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId);
+            _context.HistoryEquipments.Add(new HistoryEquipment
+            {
+                EquipmentId = equipment.Id,
+                OldStatus = equipment.Status,
+                NewStatus = "выведено из эксплуатации",
+                DateChange = DateTime.Now,
+                UserId = userId
+            });
+            _context.OperationLogs.Add(new OperationLog
+            {
+                UserId = userId == 0 ? null : userId,
+                TypeEntity = "оборудование",
+                EntityId = equipment.Id,
+                Action = "удаление",
+                OldValue = equipment.InventoryNumber,
+                NewValue = "выведено из эксплуатации",
+                DateOperation = DateTime.Now
+            });
+            equipment.Status = "выведено из эксплуатации";
             equipment.Status = "выведено из эксплуатации";
             equipment.DecommisioningDate = DateOnly.FromDateTime(DateTime.Today);
             equipment.LastUpdate = DateTime.Now;

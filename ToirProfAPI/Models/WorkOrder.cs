@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 
 namespace ToirProfAPI.Models;
 
@@ -9,6 +10,7 @@ public partial class WorkOrder
 
     public string Number { get; set; } = null!;
 
+    [Required(ErrorMessage = "Обязательно ТТТТТТТ")]
     public string Type { get; set; } = null!;
 
     public string? Priority { get; set; }
@@ -46,4 +48,6 @@ public partial class WorkOrder
     public virtual PlanSchedule? PlanSchedule { get; set; }
 
     public virtual RepairCrew? RepairCrews { get; set; }
+
+    public virtual ICollection<WorkOrderMaterial> WorkOrderMaterials { get; set; } = new List<WorkOrderMaterial>();
 }

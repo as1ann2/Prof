@@ -22,4 +22,6 @@ public partial class Material
     public decimal Price { get; set; }
 
     public int Quantity { get; set; }
+
+    public virtual ICollection<WorkOrderMaterial> WorkOrderMaterials { get; set; } = new List<WorkOrderMaterial>();
 }

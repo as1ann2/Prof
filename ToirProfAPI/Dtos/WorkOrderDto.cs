@@ -19,4 +19,6 @@ public class WorkOrderDto
     public DateTime? FactDateEnd { get; set; }
     public string? Report { get; set; }
     public string? ReasonRefusal { get; set; }
+    public List<WorkOrderMaterialDto> Materials { get; set; } = new();
+    public List<StatusChangeDto> Timeline { get; set; } = new();
 }

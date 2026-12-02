@@ -41,7 +41,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
             ctx.HandleResponse();
             ctx.Response.WriteAsJsonAsync(ApiResponce<object>.Fail("Требуется авторизация", "UNAUTHORIZED"));
         },
-        OnForbidden = async ctx =>            // 403
+        OnForbidden = async ctx =>            
         {
             ctx.Response.StatusCode = 403;
             await ctx.Response.WriteAsJsonAsync(

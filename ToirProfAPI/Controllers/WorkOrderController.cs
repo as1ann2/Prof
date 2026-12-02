@@ -19,8 +19,7 @@ public class WorkOrderController : ControllerBase
     {
         _context = context;
     }
-
-
+            
     private IQueryable<WorkOrder> Orders() =>
         _context.WorkOrders.Include(w => w.Equipment).Include(w => w.RepairCrews);
     
@@ -37,6 +36,26 @@ public class WorkOrderController : ControllerBase
             NewValue = newValue,
             DateOperation = DateTime.Now
         });
+    }
+    
+    private void ChangeEquipmentStatus(Equipment equipment, string newStatus)
+    {
+        if (equipment.Status == "выведено из эксплуатации" || equipment.Status == newStatus)
+            return;
+
+        int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId);
+
+        _context.HistoryEquipments.Add(new HistoryEquipment
+        {
+            EquipmentId = equipment.Id,
+            OldStatus = equipment.Status,
+            NewStatus = newStatus,
+            DateChange = DateTime.Now,
+            UserId = userId
+        });
+
+        equipment.Status = newStatus;
+        equipment.LastUpdate = DateTime.Now;
     }
 
     private static WorkOrderDto ToDto(WorkOrder w) => new WorkOrderDto
@@ -90,7 +109,36 @@ public class WorkOrderController : ControllerBase
         if (order == null)
             return NotFound(ApiResponce<WorkOrderDto>.Fail("Заявка не найдена", "NOT_FOUND"));
 
-        return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order)));
+        var dto = ToDto(order);
+
+        dto.Materials = await _context.WorkOrderMaterials
+            .Where(m => m.WorkOrderId == id)
+            .Select(m => new WorkOrderMaterialDto
+            {
+                MaterialId = m.MaterialId,
+                MaterialName = m.Material != null ? m.Material.Name : null,
+                Quantity = m.Quantity,  
+                UnitPrice = m.UnitPrice,
+                Total = m.Quantity * m.UnitPrice,
+                WriteOffDate = m.WriteOffDate
+            })
+            .ToListAsync();
+
+        dto.Timeline = await _context.OperationLogs
+            .Where(l => l.TypeEntity == "заявка" && l.EntityId == id
+                                                 && (l.Action == "создание" || l.Action == "изменение статуса"))
+            .OrderBy(l => l.DateOperation)
+            .Select(l => new StatusChangeDto
+            {
+                Action = l.Action,
+                OldStatus = l.OldValue,
+                NewStatus = l.NewValue,
+                UserId = l.UserId,
+                Date = l.DateOperation
+            })
+            .ToListAsync();
+
+        return Ok(ApiResponce<WorkOrderDto>.Ok(dto));
     }
 
 
@@ -103,19 +151,19 @@ public class WorkOrderController : ControllerBase
         var types = new[] { "плановая", "аварийная", "текущая" };
         var priorities = new[] { "низкий", "средний", "высокий", "критический" };
 
-        if (string.IsNullOrWhiteSpace(dto.Description))
-            return BadRequest(ApiResponce<WorkOrderDto>.Fail("Поле «описание» не может быть пустым", "VALIDATION_ERROR"));
-        if (!types.Contains(dto.Type))
-            return BadRequest(ApiResponce<WorkOrderDto>.Fail("Недопустимый тип заявки", "VALIDATION_ERROR"));
-        if (!priorities.Contains(dto.Priority))
-            return BadRequest(ApiResponce<WorkOrderDto>.Fail("Недопустимый приоритет", "VALIDATION_ERROR"));
-        if (dto.Type == "аварийная" && string.IsNullOrWhiteSpace(dto.Reason))
-            return BadRequest(ApiResponce<WorkOrderDto>.Fail("Причина обязательна для аварийных заявок", "VALIDATION_ERROR"));
-        if (dto.PlannedDateStart < now)
-            return BadRequest(ApiResponce<WorkOrderDto>.Fail("Плановая дата начала не может быть в прошлом", "VALIDATION_ERROR"));
-        if (dto.PlannedDateEnd <= dto.PlannedDateStart)
-            return BadRequest(ApiResponce<WorkOrderDto>.Fail("Плановая дата окончания должна быть позже плановой даты начала", "VALIDATION_ERROR"));
-
+        // if (string.IsNullOrWhiteSpace(dto.Description))
+        //     return BadRequest(ApiResponce<WorkOrderDto>.Fail("Поле «описание» не может быть пустым", "VALIDATION_ERROR"));
+        // if (!types.Contains(dto.Type))
+        //     return BadRequest(ApiResponce<WorkOrderDto>.Fail("Недопустимый тип заявки", "VALIDATION_ERROR"));
+        // if (!priorities.Contains(dto.Priority))
+        //     return BadRequest(ApiResponce<WorkOrderDto>.Fail("Недопустимый приоритет", "VALIDATION_ERROR"));
+        // if (dto.Type == "аварийная" && string.IsNullOrWhiteSpace(dto.Reason))
+        //     return BadRequest(ApiResponce<WorkOrderDto>.Fail("Причина обязательна для аварийных заявок", "VALIDATION_ERROR"));
+        // if (dto.PlannedDateStart < now)
+        //     return BadRequest(ApiResponce<WorkOrderDto>.Fail("Плановая дата начала не может быть в прошлом", "VALIDATION_ERROR"));
+        // if (dto.PlannedDateEnd <= dto.PlannedDateStart)
+        //     return BadRequest(ApiResponce<WorkOrderDto>.Fail("Плановая дата окончания должна быть позже плановой даты начала", "VALIDATION_ERROR"));
+        //
         var equipment = await _context.Equipments.FindAsync(dto.EquipmentId);
         if (equipment == null)
             return NotFound(ApiResponce<WorkOrderDto>.Fail("Оборудование не найдено", "NOT_FOUND"));
@@ -149,6 +197,7 @@ public class WorkOrderController : ControllerBase
         };
 
         _context.WorkOrders.Add(order);
+        Log(order.Id, "создание", null, "создана");
         await _context.SaveChangesAsync();
 
         return CreatedAtAction(nameof(GetWorkOrder), new { id = order.Id },
@@ -207,6 +256,7 @@ public class WorkOrderController : ControllerBase
             PlannedDateEnd = end
         };
         _context.WorkOrders.Add(order);
+        Log(order.Id, "создание", null, "создана");
         await _context.SaveChangesAsync();
         order.Equipment = schedule.Equipment!;
         return CreatedAtAction(nameof(GetWorkOrder), new { id = order.Id },
@@ -240,6 +290,7 @@ public class WorkOrderController : ControllerBase
         order.Description = dto.Description;
         order.PlannedDateStart = dto.PlannedDateStart;
         order.PlannedDateEnd = dto.PlannedDateEnd;
+        Log(order.Id, "обновление", null, "описание и плановые даты изменены");
         await _context.SaveChangesAsync();
 
         return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Заявка обновлена"));
@@ -255,6 +306,7 @@ public class WorkOrderController : ControllerBase
         if (order.Status != "создана")
             return Conflict(ApiResponce<object>.Fail("Удалить можно только заявку в статусе «создана»", "CONFLICT"));
 
+        Log(order.Id, "удаление", order.Number, null);
         _context.WorkOrders.Remove(order);
         await _context.SaveChangesAsync();
         return Ok(ApiResponce<object>.Ok(null!, "Заявка удалена"));
@@ -302,54 +354,65 @@ public class WorkOrderController : ControllerBase
         order.Status = "в работе";
         order.FactDateStart = DateTime.Now;
         Log(order.Id, "изменение статуса", old, order.Status);
+        if (order.Equipment != null)
+            ChangeEquipmentStatus(order.Equipment, "в ремонте");
         await _context.SaveChangesAsync();
         return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Работа начата"));
     }
 
-    [Authorize(Roles = "инженер, член бригады, мастер, администратор")]
-    [HttpPut("{id:int}/complete")]
-    public async Task<ActionResult<ApiResponce<WorkOrderDto>>> Complete(int id, CompleteWorkOrderDto dto)
+  [Authorize(Roles = "инженер, член бригады, мастер, администратор")]
+[HttpPut("{id:int}/complete")]
+public async Task<ActionResult<ApiResponce<WorkOrderDto>>> Complete(int id, CompleteWorkOrderDto dto)
+{
+    var order = await Orders().FirstOrDefaultAsync(w => w.Id == id);
+    if (order == null)
+        return NotFound(ApiResponce<WorkOrderDto>.Fail("Заявка не найдена", "NOT_FOUND"));
+    if (order.Status != "в работе")
+        return Conflict(ApiResponce<WorkOrderDto>.Fail("Завершить можно только заявку «в работе»", "CONFLICT"));
+    if (string.IsNullOrWhiteSpace(dto.Report))
+        return BadRequest(ApiResponce<WorkOrderDto>.Fail("Укажите отчёт о выполненных работах", "VALIDATION_ERROR"));
+
+    var materials = dto.Materials ?? new();
+    if (materials.Count > 0 && User.IsInRole("инженер"))
+        return StatusCode(403, ApiResponce<WorkOrderDto>.Fail("У инженера нет права списывать материалы", "FORBIDDEN"));
+
+    foreach (var item in materials)
     {
-        var order = await Orders().FirstOrDefaultAsync(w => w.Id == id);
-        if (order == null)
-            return NotFound(ApiResponce<WorkOrderDto>.Fail("Заявка не найдена", "NOT_FOUND"));
-        if (order.Status != "в работе")
-            return Conflict(ApiResponce<WorkOrderDto>.Fail("Завершить можно только заявку «в работе»", "CONFLICT"));
-        if (string.IsNullOrWhiteSpace(dto.Report))
-            return BadRequest(ApiResponce<WorkOrderDto>.Fail("Укажите отчёт о выполненных работах", "VALIDATION_ERROR"));
-        if (dto.Materials.Count > 0 && User.IsInRole("инженер"))
-            return StatusCode(403, ApiResponce<WorkOrderDto>.Fail(
-                "У инженера нет права списывать материалы", "FORBIDDEN"));
-        var warnings = new List<string>();
-        foreach (var item in dto.Materials)
+        if (item.Quantity <= 0)
+            return BadRequest(ApiResponce<WorkOrderDto>.Fail("Количество должно быть больше нуля", "VALIDATION_ERROR"));
+
+        var material = await _context.Materials.FindAsync(item.MaterialId);
+        if (material == null)
+            return BadRequest(ApiResponce<WorkOrderDto>.Fail($"Материал {item.MaterialId} не найден", "VALIDATION_ERROR"));
+
+        if (material.Stock < item.Quantity)
+            return Conflict(ApiResponce<WorkOrderDto>.Fail(
+                $"Недостаточно материала «{material.Name}»: на складе {material.Stock}, нужно {item.Quantity}", "CONFLICT"));
+
+        material.Stock -= item.Quantity;
+        _context.WorkOrderMaterials.Add(new WorkOrderMaterial
         {
-            if (item.Quantity <= 0)
-                return BadRequest(ApiResponce<WorkOrderDto>.Fail("Количество должно быть больше нуля", "VALIDATION_ERROR"));
-
-            var material = await _context.Materials.FindAsync(item.MaterialId);
-            if (material == null)
-                return BadRequest(ApiResponce<WorkOrderDto>.Fail($"Материал {item.MaterialId} не найден", "VALIDATION_ERROR"));
-
-            if (material.Stock < item.Quantity)
-                return Conflict(ApiResponce<WorkOrderDto>.Fail(
-                    $"Недостаточно материала «{material.Name}»: на складе {material.Stock}, нужно {item.Quantity}", "CONFLICT"));
-            material.Stock -= item.Quantity;
-            // _context.WorkOrderMaterials.Add(new WorkOrderMaterial
-            // {
-            //     WorkOrderId = order.Id,
-            //     MaterialId = material.Id,
-            //     Quantity = item.Quantity,
-            //     UnitPrice = material.Price,
-            //     WriteOffDate = DateTime.Now
-            // });
-        var old = order.Status;
-        order.Status = "выполнена";
-        order.FactDateEnd = DateTime.Now;
-        order.Report = dto.Report;
-        Log(order.Id, "изменение статуса", old, order.Status);
-        await _context.SaveChangesAsync();
-        return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Заявка выполнена"));
+            WorkOrderId = order.Id,
+            MaterialId = material.Id,
+            Quantity = item.Quantity,
+            UnitPrice = material.Price,
+            WriteOffDate = DateTime.Now
+        });
     }
+
+    var old = order.Status;
+    order.Status = "выполнена";
+    order.FactDateEnd = DateTime.Now;
+    order.Report = dto.Report;
+    Log(order.Id, "изменение статуса", old, order.Status);
+    var otherActive = await _context.WorkOrders.AnyAsync(w =>
+        w.EquipmentId == order.EquipmentId && w.Id != order.Id && w.Status == "в работе");
+    if (!otherActive && order.Equipment != null)
+        ChangeEquipmentStatus(order.Equipment, "в работе");
+    await _context.SaveChangesAsync();
+
+    return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Заявка выполнена"));
+}
 
     [Authorize(Roles = "мастер, администратор")]
     [HttpPut("{id:int}/close")]
@@ -363,6 +426,15 @@ public class WorkOrderController : ControllerBase
         var old = order.Status;
         order.Status = "закрыта";
         Log(order.Id, "изменение статуса", old, order.Status);
+        if (order.PlanScheduleId is int sid)
+        {
+            var schedule = await _context.PlanSchedules.FindAsync(sid);
+            if (schedule != null)
+            {
+                schedule.Status = "выполнено";
+                schedule.FactCompletionDate = DateOnly.FromDateTime(order.FactDateEnd ?? DateTime.Now);
+            }
+        }
         await _context.SaveChangesAsync();
         return Ok(ApiResponce<WorkOrderDto>.Ok(ToDto(order), "Заявка закрыта"));
     }

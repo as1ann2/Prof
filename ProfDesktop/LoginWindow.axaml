@@ -2,37 +2,59 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="ToirProf.Desktop.LoginWindow"
         Title="ТОиР-Проф — Вход"
-        Width="400" Height="450"
+        Width="420" Height="520"
         CanResize="False"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        Background = "#F3F5F8">
+       <Border Margin ="24" Padding="28"
+               Background="White"
+               CornerRadius="12"
+               BoxShadow="0 4 20 0 #22000000">
+           <StackPanel Spacing="8" VerticalAlignment="Center">
+               
+               <TextBlock Text="ТОиР-Проф" FontSize="30" FontWeight="Bold"
+                          Foreground="#1F2A5F"
+                          HorizontalAlignment="Center"/>
+               
+               <TextBlock Text="Рабочее место мастера цеха"
+                          Foreground="#6B7280"
+                          HorizontalAlignment="Center"
+                          Margin="0,0,0,20"/>
+               <TextBlock Text="E-mail" FontWeight="SemiBold" />
+               <TextBox x:Name="EmailBox"
+                        Watermark="master@example.com"
+                        Padding="12,10"
+                        CornerRadius="8" />
 
-    <StackPanel Margin="30" Spacing="12" VerticalAlignment="Center">
-        <TextBlock Text="ТОиР-Проф" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+               <TextBlock Text="Пароль" FontWeight="SemiBold" Margin="0,8,0,0" />
+               <TextBox x:Name="PasswordBox"
+                        PasswordChar="●"
+                        Watermark="Введите пароль"
+                        Padding="12,10"
+                        CornerRadius="8" />
 
+               <TextBlock x:Name="ErrorText"
+                          Foreground="#C62828"
+                          TextWrapping="Wrap"
+                          MinHeight="20"
+                          Margin="0,6,0,0" />
 
-        <TextBlock Text="Email"/>
-        <TextBox x:Name="EmailBox" Watermark="Введите email" Width="340" HorizontalAlignment="Left"/>
+               <Button x:Name="LoginBtn"
+                       Content="Войти"
+                       Click="OnLoginClick"
+                       HorizontalAlignment="Stretch"
+                       HorizontalContentAlignment="Center"
+                       Background="#1F3A5F"
+                       Foreground="White"
+                       FontWeight="SemiBold"
+                       Padding="0,12"
+                       CornerRadius="8" />
 
-
-        <TextBlock Text="Пароль"/>
-        <Grid ColumnDefinitions="*, Auto" Width="340" HorizontalAlignment="Left">
-            <TextBox x:Name="PasswordBox" Watermark="Введите пароль" PasswordChar="•" Margin="0,0,5,0"/>
-            <Button x:Name="ToggleBtn" Grid.Column="1" Content="👁" Click="OnTogglePasswordClick"/>
-        </Grid>
-
-
-        <Grid ColumnDefinitions="*, Auto">
-            <CheckBox x:Name="RememberCheck" Content="Запомнить меня"/>
-            <Button Grid.Column="1" Content="Восстановить пароль" Click="OnForgotPasswordClick"
-                    Background="Transparent" Foreground="Blue" BorderThickness="0" Padding="0"/>
-        </Grid>
-
-
-        <Button x:Name="LoginBtn" Content="Войти" Click="OnLoginClick"
-                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="36"/>
-        <ProgressBar x:Name="Loader" IsIndeterminate="True" IsVisible="False"/>
-
-
-        <TextBlock x:Name="ErrorText" Foreground="Red" TextWrapping="Wrap" TextAlignment="Center"/>
-    </StackPanel>
+               <ProgressBar x:Name="Loader"
+                            IsIndeterminate="True"
+                            IsVisible="False" />
+           </StackPanel>
+       </Border>
+    
+        
 </Window>

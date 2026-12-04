@@ -5,5 +5,5 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="ProfDesktop.MainWindow"
         Title="ProfDesktop">
-    
+        <TextBlock Text="Вы вошли в систему" FontSize="24" Margin="30" />
 </Window>

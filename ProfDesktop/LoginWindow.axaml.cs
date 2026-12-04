@@ -1,67 +1,81 @@
-﻿
+﻿using System.Net.Http;
+using System.Net.Http.Json;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using System.Net.Http;
-using System.Net.Http.Json;
 using ProfDesktop;
 
 namespace ToirProf.Desktop;
 
 public partial class LoginWindow : Window
 {
-    private bool passwordVisible = false;
-
-    private readonly HttpClient client = new HttpClient
-    {
-        BaseAddress = new System.Uri("https://localhost:7001/")
-    };
-
     public LoginWindow()
     {
         InitializeComponent();
     }
 
-    private void OnTogglePasswordClick(object? sender, RoutedEventArgs e)
+    private static readonly HttpClient client = new HttpClient
     {
-        passwordVisible = !passwordVisible;
-        PasswordBox.PasswordChar = passwordVisible ? '\0' : '•';
-    }
-
+        BaseAddress = new System.Uri("http://localhost:5056/")
+    };
+    
+    
     private async void OnLoginClick(object? sender, RoutedEventArgs e)
     {
+        
         ErrorText.Text = "";
+
+        string email = EmailBox.Text?.Trim() ?? "";
+        string password = PasswordBox.Text ?? "";
+        
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            ErrorText.Text = "Введите e-mail";
+            return;
+        }
+
+        if (!email.Contains("@") || !email.Contains("."))
+        {
+            ErrorText.Text = "Некорректный формат e-mail";
+            return;
+        }
+
+        if (password == "")
+        {
+            ErrorText.Text = "Введите пароль";
+            return;
+        }
+
+        ErrorText.Text = $"Данные в порядке: {email}";
+        
+        LoginBtn.IsEnabled = false;
+        Loader.IsVisible = true;
 
         try
         {
-            LoginBtn.IsEnabled = false;
-            Loader.IsVisible = true;
+            var response = await client.PostAsJsonAsync("auth/login",
+                new { Email = email, Password = password });
 
-            var response = await client.PostAsJsonAsync(
-                "api/User/login",
-                new
-                {
-                    Email = EmailBox.Text,
-                    Password = PasswordBox.Text
-                });
+            var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
 
-            if (response.IsSuccessStatusCode)
+            if (result == null || !result.Success || result.Data == null)
             {
-                var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
-
-                string token = result?.Token ?? "";
-
-                MainWindow main = new MainWindow();
-                main.Show();
-                Close();
+                ErrorText.Text = result?.Message ?? "Неверный e-mail или пароль";
+                return;
             }
-            else
-            {
-                ErrorText.Text = "Неверный email или пароль!";
-            }
+
+            ErrorText.Text = "Вход выполнен!";
+            Session.Token = result.Data.Token;
+            var main = new MainWindow();
+            main.Show();
+            Close();
         }
-        catch
+        catch (HttpRequestException)
         {
-            ErrorText.Text = "Не удалось подключиться к серверу!";
+            ErrorText.Text = "Не удалось подключиться к серверу. Запустите API!";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            ErrorText.Text = "Неверный e-mail или пароль";
         }
         finally
         {
@@ -69,16 +83,16 @@ public partial class LoginWindow : Window
             Loader.IsVisible = false;
         }
     }
-
-    private void OnForgotPasswordClick(object? sender, RoutedEventArgs e)
-    {
-        ErrorText.Text = "Обратитесь к администратору.";
-    }
 }
 
 public class LoginResponse
 {
-    public string Token { get; set; } = "";
-    public string Email { get; set; } = "";
-    public string Role { get; set; } = "";
+    public bool Success { get; set; }
+    public string? Message { get; set; }
+    public LoginData? Data { get; set; }
+}
+
+public class LoginData
+{
+    public string Token { get; set; }
 }

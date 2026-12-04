@@ -5,6 +5,9 @@
 # Настройки Visual Studio
 .vs/
 
+# Настройки Rider
+.idea/
+
 # Временные файлы
 *.user
 *.suo

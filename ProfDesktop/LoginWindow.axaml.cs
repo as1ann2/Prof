@@ -52,19 +52,25 @@ public partial class LoginWindow : Window
 
         try
         {
-            var response = await client.PostAsJsonAsync("auth/login",
-                new { Email = email, Password = password });
+            var response = await client.PostAsJsonAsync("auth/login", new { Email = email, Password = password });
+            int code = (int)response.StatusCode;
 
-            var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
-
-            if (result == null || !result.Success || result.Data == null)
+            if (code == 401)
             {
-                ErrorText.Text = result?.Message ?? "Неверный e-mail или пароль";
+                ErrorText.Text = "Неверный email или пароль";
                 return;
             }
 
+            if (code >= 500) {
+                ErrorText.Text = "Сервер временно недоступен. Попробуйте позже";
+                return;
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+
             ErrorText.Text = "Вход выполнен!";
             Session.Token = result.Data.Token;
+            Api.ApplyToken();
             var main = new MainWindow();
             main.Show();
             Close();
@@ -82,6 +88,27 @@ public partial class LoginWindow : Window
             LoginBtn.IsEnabled = true;
             Loader.IsVisible = false;
         }
+    }
+    
+    private void OnShowPasswordClick(object? sender, RoutedEventArgs e)
+    {
+        PasswordBox.RevealPassword = !PasswordBox.RevealPassword;
+        ShowPassBtn.Content = PasswordBox.RevealPassword ? "Скрыть" : "Показать";
+    }
+
+    private void OnRecoverClick(object? sender, RoutedEventArgs e)
+    {
+    }
+    
+    private void SetBusy(bool busy)
+    {
+        EmailBox.IsEnabled = !busy;
+        PasswordBox.IsEnabled = !busy;
+        ShowPassBtn.IsEnabled = !busy;
+        RememberBox.IsEnabled = !busy;
+        LoginBtn.IsEnabled = !busy;
+        Loader.IsVisible = busy;
+        LoginBtn.Content = busy ? "Вход..." : "Войти";
     }
 }
 

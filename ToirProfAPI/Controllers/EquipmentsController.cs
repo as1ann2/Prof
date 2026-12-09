@@ -45,13 +45,9 @@ namespace ToirProfAPI.Controllers
                 query = query.Where(e => e.Model != null && EF.Functions.ILike(e.Model, $"%{model}%"));
             
             if (!string.IsNullOrWhiteSpace(status))
-                query = query.Where(e => e.Status == status);
-            if (!string.IsNullOrWhiteSpace(search))
-                query = query.Where(e => EF.Functions.Like(e.InventoryNumber, $"%{search}%"));
+                query = query.Where(e => e.Status == status);   
             if (workshopId.HasValue)
                 query = query.Where(e => e.WorkshopId == workshopId.Value);
-            if (!string.IsNullOrWhiteSpace(model))
-                query = query.Where(e => e.Model == model);
             
             
             
@@ -64,6 +60,11 @@ namespace ToirProfAPI.Controllers
                     Model = e.Model,
                     Status = e.Status,
                     WorkshopName = e.Workshop !=null ? e.Workshop.Name : null,
+                    WorkshopId = e.WorkshopId,
+                    SerialNumber = e.SerialNumber,
+                    Manufacturer = e.Manufacturer,
+                    CommisioningDate = e.CommisioningDate,
+                    AtWorkDate = e.AtWorkDate,
                 })
                 .ToListAsync();
             return Ok(ApiResponce<List<EquipmnetDto>>.Ok(equipments));
@@ -83,6 +84,11 @@ namespace ToirProfAPI.Controllers
                     Model = e.Model,
                     Status = e.Status,
                     WorkshopName = e.Workshop !=null ? e.Workshop.Name : null,
+                    WorkshopId = e.WorkshopId,
+                    SerialNumber = e.SerialNumber,
+                    Manufacturer = e.Manufacturer,
+                    CommisioningDate = e.CommisioningDate,
+                    AtWorkDate = e.AtWorkDate,
                 })
                 .FirstOrDefaultAsync();
 

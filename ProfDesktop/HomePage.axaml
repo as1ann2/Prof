@@ -4,14 +4,9 @@
              x:Class="ProfDesktop.HomePage">
 
     <StackPanel Spacing="16">
-        
 
-        <!-- Обновить + время последнего обновления -->
-        <Grid ColumnDefinitions="*,Auto">
-            <TextBlock x:Name="UpdatedText" Foreground="#6B7280" FontSize="12"
-                       VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="Обновить" Click="OnRefreshClicked" />
-        </Grid>
+        <!-- Время последнего обновления -->
+        <TextBlock x:Name="UpdatedText" Foreground="#6B7280" FontSize="12" />
 
         <!-- 4 карточки KPI -->
         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="16">
@@ -35,7 +30,7 @@
                 <StackPanel Spacing="4">
                     <TextBlock Text="Заявок на сегодня" Foreground="#6B7280" TextWrapping="Wrap" />
                     <TextBlock x:Name="TodayCount" Text="0" FontSize="32" FontWeight="Bold" Foreground="#1F3A5F" />
-                    <TextBlock x:Name="CreatedTodayText" Text="" FontSize="12" Foreground="#6B7280" />
+                    <TextBlock x:Name="CreatedTodayText" Text="" FontSize="12" Foreground="#6B7280" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -43,6 +38,7 @@
                 <StackPanel Spacing="4">
                     <TextBlock Text="Среднее время выполнения" Foreground="#6B7280" TextWrapping="Wrap" />
                     <TextBlock x:Name="AvgTime" Text="0" FontSize="32" FontWeight="Bold" Foreground="#1F3A5F" />
+                    <TextBlock x:Name="TrendText" Text="" FontSize="12" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
@@ -51,45 +47,43 @@
         <TextBlock x:Name="ErrorText" Foreground="#C62828" TextWrapping="Wrap" />
 
         <!-- Заявки в работе -->
-<Border Background="White" CornerRadius="12" Padding="20">
-    <StackPanel Spacing="8">
-        <TextBlock Text="Заявки в работе" FontSize="18" FontWeight="SemiBold" />
+        <Border Background="White" CornerRadius="12" Padding="20">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Заявки в работе" FontSize="18" FontWeight="SemiBold" />
 
-        <!-- Шапка: только заголовки -->
-        <Grid ColumnDefinitions="110,*,110,150,*,95,105">
-            <TextBlock Text="№ заявки" Foreground="#6B7280" />
-            <TextBlock Grid.Column="1" Text="Оборудование" Foreground="#6B7280" />
-            <TextBlock Grid.Column="2" Text="Приоритет" Foreground="#6B7280" />
-            <TextBlock Grid.Column="3" Text="Статус" Foreground="#6B7280" />
-            <TextBlock Grid.Column="4" Text="Бригада" Foreground="#6B7280" />
-            <TextBlock Grid.Column="5" Text="Дата начала" Foreground="#6B7280" />
-        </Grid>
+                <Grid ColumnDefinitions="95,2*,100,130,1.5*,85,100">
+                    <TextBlock Text="№ заявки" Foreground="#6B7280" />
+                    <TextBlock Grid.Column="1" Text="Оборудование" Foreground="#6B7280" />
+                    <TextBlock Grid.Column="2" Text="Приоритет" Foreground="#6B7280" />
+                    <TextBlock Grid.Column="3" Text="Статус" Foreground="#6B7280" />
+                    <TextBlock Grid.Column="4" Text="Бригада" Foreground="#6B7280" />
+                    <TextBlock Grid.Column="5" Text="Дата начала" Foreground="#6B7280" />
+                </Grid>
 
-        <ItemsControl x:Name="OrdersList">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="local:OrderDto">
-                    <!-- Строка: клик и кнопка здесь -->
-                    <Grid ColumnDefinitions="140,*,120,140,140,140,110" Margin="0,4"
-                          Background="Transparent" PointerPressed="OnRowPressed">
-                        <TextBlock Text="{Binding Number}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="{Binding EquipmentName}" VerticalAlignment="Center" />
-                        <Border Grid.Column="2" Background="{Binding PriorityBrush}"
-                                CornerRadius="10" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Priority}" Foreground="White" FontSize="12" />
-                        </Border>
-                        <Border Grid.Column="3" Background="{Binding StatusBrush}"
-                                CornerRadius="10" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Status}" Foreground="White" FontSize="12" />
-                        </Border>
-                        <TextBlock Grid.Column="4" Text="{Binding RepairCrewName}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="5" Text="{Binding PlannedDateStart, StringFormat={}{0:dd.MM.yyyy}}" VerticalAlignment="Center" />
-                        <Button Grid.Column="6" Content="Подробнее" Click="OnDetailsClick" />
-                    </Grid>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-    </StackPanel>
-</Border>
+                <ItemsControl x:Name="OrdersList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="local:OrderDto">
+                            <Grid ColumnDefinitions="110,*,110,150,*,95,105" Margin="0,4"
+                                  Background="Transparent" PointerPressed="OnRowPressed">
+                                <TextBlock Text="{Binding Number}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding EquipmentName}" VerticalAlignment="Center" />
+                                <Border Grid.Column="2" Background="{Binding PriorityBrush}"
+                                        CornerRadius="10" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Priority}" Foreground="White" FontSize="12" />
+                                </Border>
+                                <Border Grid.Column="3" Background="{Binding StatusBrush}"
+                                        CornerRadius="10" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Status}" Foreground="White" FontSize="12" />
+                                </Border>
+                                <TextBlock Grid.Column="4" Text="{Binding RepairCrewName}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="5" Text="{Binding PlannedDateStart, StringFormat={}{0:dd.MM.yyyy}}" VerticalAlignment="Center" />
+                                <Button Grid.Column="6" Content="Подробнее" Click="OnDetailsClick" Padding="8,4" FontSize="12"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
 
         <!-- Предстоящие ТО -->
         <Border Background="White" CornerRadius="12" Padding="20">

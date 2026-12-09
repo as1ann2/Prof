@@ -40,10 +40,14 @@ public class WorkOrderController : ControllerBase
     
     private void ChangeEquipmentStatus(Equipment equipment, string newStatus)
     {
-        if (equipment.Status == "выведено из эксплуатации" || equipment.Status == newStatus)
+        if (equipment.Status == "выведено из эксплуатации" ||
+            equipment.Status == newStatus)
             return;
 
-        int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId);
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (!int.TryParse(userIdClaim, out var userId))
+            throw new InvalidOperationException("Не удалось получить ID пользователя из JWT.");
 
         _context.HistoryEquipments.Add(new HistoryEquipment
         {

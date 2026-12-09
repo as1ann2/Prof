@@ -21,12 +21,11 @@ public partial class LoginWindow : Window
     
     private async void OnLoginClick(object? sender, RoutedEventArgs e)
     {
-        
         ErrorText.Text = "";
 
         string email = EmailBox.Text?.Trim() ?? "";
         string password = PasswordBox.Text ?? "";
-        
+
         if (string.IsNullOrWhiteSpace(email))
         {
             ErrorText.Text = "Введите e-mail";
@@ -45,10 +44,7 @@ public partial class LoginWindow : Window
             return;
         }
 
-        ErrorText.Text = $"Данные в порядке: {email}";
-        
-        LoginBtn.IsEnabled = false;
-        Loader.IsVisible = true;
+        SetBusy(true);
 
         try
         {
@@ -61,32 +57,45 @@ public partial class LoginWindow : Window
                 return;
             }
 
-            if (code >= 500) {
+            if (code >= 500)
+            {
                 ErrorText.Text = "Сервер временно недоступен. Попробуйте позже";
                 return;
             }
 
             var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
 
-            ErrorText.Text = "Вход выполнен!";
+            if (result == null || !result.Success || result.Data == null)
+            {
+                ErrorText.Text = "Ошибка соединения с сервером. Проверьте доступность сети";
+                return;
+            }
+
             Session.Token = result.Data.Token;
             Api.ApplyToken();
+            
+            if (RememberBox.IsChecked == true)
+                TokenStorage.Save(Session.Token);
+            else
+            {
+                TokenStorage.Delete();
+            }
+
             var main = new MainWindow();
             main.Show();
             Close();
         }
         catch (HttpRequestException)
         {
-            ErrorText.Text = "Не удалось подключиться к серверу. Запустите API!";
+            ErrorText.Text = "Ошибка соединения с сервером. Проверьте доступность сети";
         }
         catch (System.Text.Json.JsonException)
         {
-            ErrorText.Text = "Неверный e-mail или пароль";
+            ErrorText.Text = "Ошибка соединения с сервером. Проверьте доступность сети";
         }
         finally
         {
-            LoginBtn.IsEnabled = true;
-            Loader.IsVisible = false;
+            SetBusy(false);
         }
     }
     
@@ -96,8 +105,10 @@ public partial class LoginWindow : Window
         ShowPassBtn.Content = PasswordBox.RevealPassword ? "Скрыть" : "Показать";
     }
 
-    private void OnRecoverClick(object? sender, RoutedEventArgs e)
+    private async void OnRecoverClick(object? sender, RoutedEventArgs e)
     {
+        var window = new MessageWindow();
+        await window.ShowDialog(this);
     }
     
     private void SetBusy(bool busy)
@@ -121,5 +132,5 @@ public class LoginResponse
 
 public class LoginData
 {
-    public string Token { get; set; }
+    public string Token { get; set; } = "";
 }

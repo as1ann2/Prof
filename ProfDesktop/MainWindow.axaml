@@ -6,7 +6,7 @@
         x:Class="ProfDesktop.MainWindow"
         Title="ProfDesktop"
         Width="1200" Height="750"
-        MinWidth="900" MinHeight="600"
+        MinWidth="1100" MinHeight="800"
         WindowStartupLocation="CenterScreen"
         Background="#F3F5F8">
         <DockPanel>
@@ -17,23 +17,44 @@
                                            Foreground="White" VerticalAlignment="Center"/>
                                 
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
+
+                                        <Button Content="Обновить" Click="OnRefreshClick" VerticalAlignment="Center"
+                                                Background="#134e78" Foreground="White" />
+
+                                        <Button x:Name="NotifBtn" Click="OnNotifClick" Background="Transparent"
+                                                VerticalAlignment="Center" Padding="6">
+                                                <Grid>
+                                                        <TextBlock Text="🔔" FontSize="20" Foreground="White" />
+                                                        <Border x:Name="NotifBadge" Background="#C62828" CornerRadius="8"
+                                                                MinWidth="16" Height="16" HorizontalAlignment="Right"
+                                                                VerticalAlignment="Top" Margin="0,-4,-6,0" IsVisible="False">
+                                                                <TextBlock x:Name="NotifCount" Text="0" FontSize="10" Foreground="White"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                </Grid>
+                                        </Button>
+
                                         <StackPanel VerticalAlignment="Center">
-                                                <TextBlock x:Name="UserNameText" Text="Фамилия Имя"
-                                                           Foreground="White" FontWeight="SemiBold"
-                                                           HorizontalAlignment="Right"/>
-                                                
-                                                <TextBlock x:Name="UserRoleText" Text="мастер  Цех"
-                                                           Foreground="#C5D1E0" FontSize="12"
-                                                           HorizontalAlignment="Right"/>
+                                                <TextBlock x:Name="UserNameText" Text="Фамилия Имя" Foreground="White"
+                                                           FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                <TextBlock x:Name="UserRoleText" Text="мастер · Цех" Foreground="#C5D1E0"
+                                                           FontSize="12" HorizontalAlignment="Right" />
                                         </StackPanel>
-                                        
-                                        <Border Width="40" Height="40" CornerRadius="20"
-                                                Background="#3F6AA3" VerticalAlignment="Center">
-                                                <TextBlock x:Name="AvatarText" Text="ФИ"
-                                                           Foreground="White" FontWeight="Bold"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <Button Content="Выйти" Click="OnLogoutClick" VerticalAlignment="Center" Background="#134e78" Foreground="White"/>
+
+                                        <Button Background="Transparent" Padding="0" VerticalAlignment="Center">
+                                                <Button.Flyout>
+                                                        <MenuFlyout>
+                                                                <MenuItem Header="Мой профиль" Click="OnProfileClick" />
+                                                                <MenuItem Header="Настройки приложения" Click="OnSettingsClick" />
+                                                                <MenuItem Header="Выход" Click="OnLogoutClick" />
+                                                        </MenuFlyout>
+                                                </Button.Flyout>
+                                                <Border Width="40" Height="40" CornerRadius="20" Background="#3F6AA3">
+                                                        <TextBlock x:Name="AvatarText" Text="ФИ" Foreground="White" FontWeight="Bold"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                        </Button>
+
                                 </StackPanel>
                         </Grid>
                 </Border>

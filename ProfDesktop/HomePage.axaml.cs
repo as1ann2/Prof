@@ -41,15 +41,34 @@ public partial class HomePage : UserControl
             
             var today = DateTime.Today;
             int createdToday = result.Data.Count(o => o.DateCreate.Date == today);
-            
-            var closed = result.Data
-                .Where(o => o.Status == "закрыта" && o.FactDateEnd != null
-                                              && o.FactDateEnd.Value.Month == today.Month
-                                              && o.FactDateEnd.Value.Year == today.Year).ToList();
+            double? current = AverageDays(result.Data, DateTime.Today);
+            double? previous = AverageDays(result.Data, DateTime.Today.AddMonths(-1));
 
-            AvgTime.Text = closed.Any()
-                ? closed.Average(o => (o.FactDateEnd!.Value - o.DateCreate).TotalDays).ToString("0.0") + " дн."
-                : "—";
+            AvgTime.Text = current != null ? current.Value.ToString("0.0") + " дн." : "—";
+
+            if (current != null && previous != null)
+            {
+                if (current < previous)
+                {
+                    TrendText.Text = "▼ быстрее, чем в прошлом месяце";
+                    TrendText.Foreground = Brushes.Green;
+                }
+                else if (current > previous)
+                {
+                    TrendText.Text = "▲ медленнее, чем в прошлом месяце";
+                    TrendText.Foreground = Brushes.Red;
+                }
+                else
+                {
+                    TrendText.Text = "▬ без изменений";
+                    TrendText.Foreground = Brushes.Gray;
+                }
+            }
+            else
+            {
+                TrendText.Text = "";
+            }
+            
             CreatedTodayText.Text = "создано сегодня: " + createdToday;
 
             OrdersList.ItemsSource = result.Data
@@ -59,6 +78,7 @@ public partial class HomePage : UserControl
         }
         catch (Exception ex)
         {
+            Logger.Error("Загрузка заявок", ex);
             ErrorText.Text = "Не удалось загрузить данные: " + ex.Message;
         }
     }
@@ -145,12 +165,24 @@ public partial class HomePage : UserControl
         _timer.Start();
     }
     
-    private void LoadAll()
+    public void LoadAll()
     {
         ErrorText.Text = "";
         LoadOrders();
         LoadEquipment();
         LoadUpcoming();
+    }
+    
+    private static double? AverageDays(List<OrderDto> orders, DateTime month)
+    {
+        var closed = orders
+            .Where(o => o.Status == "закрыта" && o.FactDateEnd != null
+                                              && o.FactDateEnd.Value.Month == month.Month
+                                              && o.FactDateEnd.Value.Year == month.Year)
+            .ToList();
+
+        if (!closed.Any()) return null;
+        return closed.Average(o => (o.FactDateEnd!.Value - o.DateCreate).TotalDays);
     }
     
 }   // <- здесь класс HomePage заканчивается

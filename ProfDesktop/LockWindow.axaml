@@ -1,0 +1,14 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ProfDesktop.LockWindow"
+        Title="Приложение заблокировано" Width="380" Height="260"
+        CanResize="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="24" Spacing="10">
+        <TextBlock Text="Приложение заблокировано" FontSize="20" FontWeight="Bold" />
+        <TextBlock Text="Введите пароль для продолжения работы" Foreground="#6B7280" TextWrapping="Wrap" />
+        <TextBox x:Name="PasswordBox" PasswordChar="●" Watermark="Введите пароль" />
+        <TextBlock x:Name="ErrorText" Foreground="#C62828" TextWrapping="Wrap" />
+        <Button x:Name="UnlockBtn" Content="Разблокировать" Click="OnUnlockClick"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+    </StackPanel>
+</Window>

@@ -1,0 +1,36 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ProfDesktop.EquipmentFormWindow"
+        Title="Оборудование" Width="440" SizeToContent="Height"
+        CanResize="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="24" Spacing="10">
+        <TextBlock Text="Инвентарный номер *" />
+        <TextBox x:Name="InvBox" />
+
+        <TextBlock Text="Наименование *" />
+        <TextBox x:Name="NameBox" />
+
+        <TextBlock Text="Модель *" />
+        <TextBox x:Name="ModelBox" />
+
+        <TextBlock Text="Заводской номер" />
+        <TextBox x:Name="SerialBox" />
+
+        <TextBlock Text="Производитель *" />
+        <TextBox x:Name="ManufacturerBox" />
+
+        <TextBlock Text="Дата ввода в эксплуатацию *" />
+        <DatePicker x:Name="CommissionPicker" />
+
+        <TextBlock Text="Дата ввода в работу *" />
+        <DatePicker x:Name="AtWorkPicker" />
+
+        <TextBlock x:Name="FormError" Foreground="#C62828" TextWrapping="Wrap" />
+
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Content="Отмена" Click="OnCancelClick" />
+            <Button x:Name="SaveButton" Content="Сохранить" Click="OnSaveClick"
+                    Background="#1F3A5F" Foreground="White" />
+        </StackPanel>
+    </StackPanel>
+</Window>

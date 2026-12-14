@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http.Json;
 using System.Runtime.InteropServices.JavaScript;
+using System.Text.Json.Serialization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -238,11 +239,37 @@ public class EquipmentResponse
     public List<EquipmentDto>? Data { get; set; }
 }
 
+
+
 public class EquipmentDto
 {
     public int Id { get; set; }
+
+    [JsonPropertyName("inventoreNumber")]
+    public string InventoryNumber { get; set; } = "";
+
     public string Name { get; set; } = "";
+    public string? Model { get; set; }
     public string Status { get; set; } = "";
+    
+    
+    public int? WorkshopId { get; set; }
+    public string? SerialNumber { get; set; }
+    public string? Manufacturer { get; set; }
+    public DateOnly? AtWorkDate { get; set; }
+    
+
+    public bool CanEdit => Status != "выведено из эксплуатации";
+
+    public DateOnly? CommisioningDate { get; set; }
+
+    public IBrush StatusBrush => Status switch
+    {
+        "в работе"  => Brushes.Green,
+        "в ремонте" => Brushes.Gold,
+        "в простое" => Brushes.Orange,
+        _           => Brushes.Gray
+    };
 }
 
 public class ScheduleResponse

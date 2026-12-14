@@ -1,60 +1,91 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="using:ProfDesktop"
-             x:Class="ProfDesktop.EquipmentPage">
+﻿    <UserControl xmlns="https://github.com/avaloniaui"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:local="using:ProfDesktop"
+                 x:Class="ProfDesktop.EquipmentPage">
 
-    <StackPanel Spacing="16">
+        <StackPanel Spacing="16">
 
-        <!-- Поиск, фильтры, кнопки -->
-        <Border Background="White" CornerRadius="12" Padding="16">
-            <Grid ColumnDefinitions="2*,*,*,Auto,Auto" ColumnSpacing="12">
-                <TextBox x:Name="SearchBox" Watermark="Поиск по инв. номеру или названию"
-                         TextChanged="OnFilterChanged" />
-                <ComboBox x:Name="StatusBox" Grid.Column="1" HorizontalAlignment="Stretch"
-                          SelectedIndex="0" SelectionChanged="OnStatusChanged">
-                    <ComboBoxItem Content="все" />
-                    <ComboBoxItem Content="в работе" />
-                    <ComboBoxItem Content="в ремонте" />
-                    <ComboBoxItem Content="в простое" />
-                    <ComboBoxItem Content="выведено из эксплуатации" />
-                </ComboBox>
-                <TextBox x:Name="ModelBox" Grid.Column="2" Watermark="Модель"
-                         TextChanged="OnFilterChanged" />
-                <Button Grid.Column="3" Content="Сбросить фильтры" Click="OnResetClick" />
-                <Button Grid.Column="4" Content="Добавить оборудование"
-                        Background="#1F3A5F" Foreground="White" />
-            </Grid>
-        </Border>
-
-        <TextBlock x:Name="ErrorText" Foreground="#C62828" TextWrapping="Wrap" />
-
-        <!-- Таблица -->
-        <Border Background="White" CornerRadius="12" Padding="20">
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="130,*,*,170">
-                    <TextBlock Text="Инв. номер" Foreground="#6B7280" />
-                    <TextBlock Grid.Column="1" Text="Наименование" Foreground="#6B7280" />
-                    <TextBlock Grid.Column="2" Text="Модель" Foreground="#6B7280" />
-                    <TextBlock Grid.Column="3" Text="Статус" Foreground="#6B7280" />
+                <!-- Поиск, фильтры, кнопки -->
+            <Border Background="White" CornerRadius="12" Padding="16">
+                <Grid ColumnDefinitions="2*,*,*,Auto,Auto" ColumnSpacing="12">
+                    <TextBox x:Name="SearchBox" Watermark="Поиск по инв. номеру или названию"
+                             TextChanged="OnFilterChanged" />
+                    <ComboBox x:Name="StatusBox" Grid.Column="1" HorizontalAlignment="Stretch"
+                              SelectedIndex="0" SelectionChanged="OnStatusChanged">
+                        <ComboBoxItem Content="все" />
+                        <ComboBoxItem Content="в работе" />
+                        <ComboBoxItem Content="в ремонте" />
+                        <ComboBoxItem Content="в простое" />
+                        <ComboBoxItem Content="выведено из эксплуатации" />
+                    </ComboBox>
+                    <TextBox x:Name="ModelBox" Grid.Column="2" Watermark="Модель"
+                             TextChanged="OnFilterChanged" />
+                    <Button Grid.Column="3" Content="Сбросить фильтры" Click="OnResetClick" />
+                    <Button Grid.Column="4" Content="Добавить оборудование"
+                            Background="#1F3A5F" Foreground="White" Click="OnAddClick" />
                 </Grid>
+            </Border>
 
-                <ItemsControl x:Name="EquipmentList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="local:EquipmentDto">
-                            <Grid ColumnDefinitions="130,*,*,170" Margin="0,4">
-                                <TextBlock Text="{Binding InventoryNumber}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Text="{Binding Model}" VerticalAlignment="Center" />
-                                <Border Grid.Column="3" Background="{Binding StatusBrush}" CornerRadius="10"
-                                        Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Status}" Foreground="White" FontSize="12" />
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </Border>
+            <TextBlock x:Name="ErrorText" Foreground="#C62828" TextWrapping="Wrap" />
 
-    </StackPanel>
-</UserControl>
+            <!-- Таблица -->
+            <Border Background="White" CornerRadius="12" Padding="20">
+                <StackPanel Spacing="8">
+
+                    <!-- Шапка: только заголовки -->
+                    <Grid ColumnDefinitions="120,*,*,150,100,290">
+                        <Button Content="Инвентарный номер" Tag="InventoryName" Click="OnSortClick"
+                                Background="Transparent" Foreground="#6B7280" Padding="0" HorizontalAlignment="Left"/>
+                        <Button Grid.Column="1" Content="Наименование" Tag="Name" Click="OnSortClick"
+                                Background="Transparent" Foreground="#6B7280" Padding="0" HorizontalAlignment="Left"/>
+                        <Button Grid.Column="2" Content="Модель" Tag="Model" Click="OnSortClick"
+                                Background="Transparent" Foreground="#6B7280" Padding="0" HorizontalAlignment="Left"/>
+                        <Button Grid.Column="3" Content="Статус" Tag="Status" Click="OnSortClick"
+                                Background="Transparent" Foreground="#6B7280" Padding="0" HorizontalAlignment="Left"/>
+                        <Button Grid.Column="4" Content="Дата ввода" Tag="CommisioningDate" Click="OnSortClick"
+                                Background="Transparent" Foreground="#6B7280" Padding="0" HorizontalAlignment="Left"/>
+                        <Button Grid.Column="5" Content="Действие" Tag="Action" Click="OnSortClick"
+                                Background="Transparent" Foreground="#6B7280" Padding="0" HorizontalAlignment="Left"/>
+                    </Grid>
+
+                    <ItemsControl x:Name="EquipmentList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:EquipmentDto">
+                                <!-- Строка: данные и кнопки -->
+                                <Grid ColumnDefinitions="120,2*,*,150,100,290" Margin="0,4">
+                                    <TextBlock Text="{Binding InventoryNumber}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Model}" VerticalAlignment="Center" />
+                                    <Border Grid.Column="3" Background="{Binding StatusBrush}" CornerRadius="10"
+                                            Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Status}" Foreground="White" FontSize="12" />
+                                    </Border>
+                                    <TextBlock Grid.Column="4"
+                                               Text="{Binding CommisioningDate, StringFormat={}{0:dd.MM.yyyy}}"
+                                               VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6">
+                                        <Button Content="Изменить" Click="OnEditClick" Padding="8,4" FontSize="12" />
+                                        <Button Content="Удалить" Click="OnDeleteClick" Padding="8,4" FontSize="12" />
+                                        <Button Content="История ТО" Click="OnHistoryClick" Padding="8,4" FontSize="12" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+                
+                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                    <TextBlock Text="На странице:" VerticalAlignment="Center" />
+                    <ComboBox x:Name="PageSizeBox" SelectedIndex="0" SelectionChanged="OnPageSizeChanged">
+                        <ComboBoxItem Content="25" />
+                        <ComboBoxItem Content="50" />
+                        <ComboBoxItem Content="100" />
+                    </ComboBox>
+                    <Button x:Name="PrevButton" Content="‹ Назад" Click="OnPrevClick" />
+                    <TextBlock x:Name="PageInfo" VerticalAlignment="Center" />
+                    <Button x:Name="NextButton" Content="Вперёд ›" Click="OnNextClick" />
+                </StackPanel>
+
+        </StackPanel>
+    </UserControl>
